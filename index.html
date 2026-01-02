@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#764ba2">
+    <meta name="description" content="NYBSA 회원 검색 애플리케이션">
+    <title>NYBSA 회원 검색</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .result.success {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #c3e6cb;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #f5c6cb;
+        }
+
+        .result.hidden {
+            display: none;
+        }
+
+        .loading {
+            text-align: center;
+            color: #666;
+            margin-top: 20px;
+        }
+
+        .file-input-wrapper {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .file-input-label {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #f0f0f0;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .file-input-label:hover {
+            background: #e0e0e0;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .info {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-top: 20px;
+        }
+
+        .similar-names {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 1px solid #dee2e6;
+        }
+
+        .similar-names.hidden {
+            display: none;
+        }
+
+        .similar-names h3 {
+            font-size: 16px;
+            color: #495057;
+            margin-bottom: 10px;
+        }
+
+        .similar-names ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .similar-names li {
+            padding: 12px;
+            margin: 8px 0;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .similar-item-header {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+
+        .similar-item-details {
+            font-size: 13px;
+            color: #495057;
+            line-height: 1.6;
+        }
+
+        .similar-item-details div {
+            margin: 4px 0;
+            padding: 4px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .similar-item-details div:last-child {
+            border-bottom: none;
+        }
+
+        .similarity-badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+
+        .logo-container {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .logo {
+            max-width: 120px;
+            height: auto;
+            margin: 0 auto;
+            display: block;
+            animation: sparkle 2s ease-in-out infinite;
+        }
+
+        @keyframes sparkle {
+            0%, 100% {
+                opacity: 1;
+                filter: brightness(1);
+                transform: scale(1);
+            }
+            25% {
+                opacity: 0.8;
+                filter: brightness(1.3);
+                transform: scale(1.02);
+            }
+            50% {
+                opacity: 1;
+                filter: brightness(1.5);
+                transform: scale(1.05);
+            }
+            75% {
+                opacity: 0.9;
+                filter: brightness(1.2);
+                transform: scale(1.02);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo-container">
+            <img src="https://static.wixstatic.com/media/e9143e_4bd1538969c44e5aa3541e2cf2051b30~mv2.png" alt="NYBSA 로고" class="logo">
+        </div>
+        <h1>NYBSA 회원 검색</h1>
+        
+        <div class="file-input-wrapper">
+            <label for="excelFile" class="file-input-label">
+                Excel 파일 선택 (또는 자동 로드)
+            </label>
+            <input type="file" id="excelFile" accept=".xlsx,.xls" />
+        </div>
+
+        <div class="search-box">
+            <input 
+                type="text" 
+                id="searchInput" 
+                placeholder="회원이름 또는 상호명을 입력하세요"
+                onkeypress="if(event.key === 'Enter') searchMember()"
+            />
+            <button onclick="searchMember()">검색</button>
+        </div>
+
+        <div id="loading" class="loading hidden">데이터를 불러오는 중...</div>
+        
+        <div id="result" class="result hidden"></div>
+
+        <div id="similarNames" class="similar-names hidden">
+            <h3>유사한 이름:</h3>
+            <ul id="similarNamesList"></ul>
+        </div>
+
+        <div class="info">
+            Excel 파일을 선택하거나 자동으로 로드됩니다.
+        </div>
+    </div>
+
+    <script>
+        let memberData = [];
+        let isDataLoaded = false;
+
+        // 페이지 로드 시 Excel 파일 자동 로드
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadExcelFromURL();
+        });
+
+        // URL에서 Excel 파일 로드
+        async function loadExcelFromURL() {
+            const excelUrl = 'https://e9143e9e-bbd7-43c4-a486-77217bb3b3d8.usrfiles.com/ugd/e9143e_73a0dfee1a7e4eb680a0b34f2a1b78ba.xlsx';
+            
+            try {
+                showLoading(true);
+                const response = await fetch(excelUrl);
+                
+                if (!response.ok) {
+                    throw new Error('파일을 불러올 수 없습니다.');
+                }
+                
+                const arrayBuffer = await response.arrayBuffer();
+                const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+                
+                // 첫 번째 시트의 데이터 읽기
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                
+                // JSON 형식으로 변환
+                memberData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                
+                // 첫 번째 행이 헤더인 경우 제거 (선택사항)
+                if (memberData.length > 0 && Array.isArray(memberData[0])) {
+                    // 헤더가 문자열인 경우 제거
+                    const firstRow = memberData[0];
+                    if (firstRow.some(cell => typeof cell === 'string' && 
+                        (cell.toLowerCase().includes('이름') || 
+                         cell.toLowerCase().includes('name') ||
+                         cell.toLowerCase().includes('id') ||
+                         cell.toLowerCase().includes('회원')))) {
+                        memberData = memberData.slice(1);
+                    }
+                }
+                
+                isDataLoaded = true;
+                showLoading(false);
+                console.log('데이터 로드 완료:', memberData.length, '행');
+            } catch (error) {
+                console.error('Excel 파일 로드 오류:', error);
+                showLoading(false);
+                showResult('Excel 파일을 불러오는 중 오류가 발생했습니다. 파일을 직접 선택해주세요.', 'error');
+            }
+        }
+
+        // 로컬 파일 선택 시
+        document.getElementById('excelFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        memberData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                        
+                        // 헤더 제거 (필요한 경우)
+                        if (memberData.length > 0 && Array.isArray(memberData[0])) {
+                            const firstRow = memberData[0];
+                            if (firstRow.some(cell => typeof cell === 'string' && 
+                                (cell.toLowerCase().includes('이름') || 
+                                 cell.toLowerCase().includes('name') ||
+                                 cell.toLowerCase().includes('id') ||
+                                 cell.toLowerCase().includes('회원')))) {
+                                memberData = memberData.slice(1);
+                            }
+                        }
+                        
+                        isDataLoaded = true;
+                        showResult('파일이 성공적으로 로드되었습니다.', 'success');
+                        console.log('데이터 로드 완료:', memberData.length, '행');
+                    } catch (error) {
+                        console.error('파일 읽기 오류:', error);
+                        showResult('파일을 읽는 중 오류가 발생했습니다.', 'error');
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        });
+
+        // 전화번호 포맷팅 함수 (000-000-0000 형식)
+        function formatPhoneNumber(phone) {
+            if (!phone) return phone;
+            
+            // 숫자만 추출
+            const numbers = String(phone).replace(/\D/g, '');
+            
+            // 10자리 또는 11자리인 경우에만 포맷팅
+            if (numbers.length === 10) {
+                return `${numbers.substring(0, 3)}-${numbers.substring(3, 6)}-${numbers.substring(6)}`;
+            } else if (numbers.length === 11) {
+                return `${numbers.substring(0, 3)}-${numbers.substring(3, 7)}-${numbers.substring(7)}`;
+            }
+            
+            // 포맷팅할 수 없는 경우 원본 반환
+            return phone;
+        }
+
+        // 문자열 유사도 계산 함수 (Levenshtein distance 기반)
+        function calculateSimilarity(str1, str2) {
+            if (!str1 || !str2) return 0;
+            
+            str1 = String(str1).toLowerCase().trim();
+            str2 = String(str2).toLowerCase().trim();
+            
+            if (str1 === str2) return 100;
+            
+            const len1 = str1.length;
+            const len2 = str2.length;
+            
+            if (len1 === 0) return len2 === 0 ? 100 : 0;
+            if (len2 === 0) return 0;
+            
+            // Levenshtein distance 계산
+            const matrix = [];
+            for (let i = 0; i <= len1; i++) {
+                matrix[i] = [i];
+            }
+            for (let j = 0; j <= len2; j++) {
+                matrix[0][j] = j;
+            }
+            
+            for (let i = 1; i <= len1; i++) {
+                for (let j = 1; j <= len2; j++) {
+                    const cost = str1[i - 1] === str2[j - 1] ? 0 : 1;
+                    matrix[i][j] = Math.min(
+                        matrix[i - 1][j] + 1,      // deletion
+                        matrix[i][j - 1] + 1,      // insertion
+                        matrix[i - 1][j - 1] + cost // substitution
+                    );
+                }
+            }
+            
+            const distance = matrix[len1][len2];
+            const maxLen = Math.max(len1, len2);
+            const similarity = ((maxLen - distance) / maxLen) * 100;
+            
+            return similarity;
+        }
+
+        // 회원 검색 함수
+        function searchMember() {
+            const searchTerm = document.getElementById('searchInput').value.trim();
+            
+            if (!searchTerm) {
+                showResult('검색어를 입력해주세요.', 'error');
+                hideSimilarNames();
+                return;
+            }
+
+            if (!isDataLoaded || memberData.length === 0) {
+                showResult('데이터가 로드되지 않았습니다. 잠시 후 다시 시도해주세요.', 'error');
+                hideSimilarNames();
+                return;
+            }
+
+            const MIN_SIMILARITY = 60; // 60% 이상 유사도 필요
+            let found = false;
+            const similarItems = [];
+            const processedRows = new Set(); // 중복 행 제거를 위한 Set
+
+            // 모든 데이터에서 검색
+            for (let rowIndex = 0; rowIndex < memberData.length; rowIndex++) {
+                const row = memberData[rowIndex];
+                let maxSimilarity = 0;
+                let matchedCell = '';
+                
+                if (Array.isArray(row)) {
+                    // 배열의 모든 셀에서 검색
+                    for (let cell of row) {
+                        if (cell) {
+                            const similarity = calculateSimilarity(searchTerm, cell);
+                            if (similarity >= MIN_SIMILARITY) {
+                                found = true;
+                                if (similarity > maxSimilarity) {
+                                    maxSimilarity = similarity;
+                                    matchedCell = String(cell).trim();
+                                }
+                            }
+                        }
+                    }
+                    
+                    // 유사도가 60% 이상인 행이면 전체 정보 저장
+                    if (maxSimilarity >= MIN_SIMILARITY) {
+                        // 행을 문자열로 변환하여 중복 체크
+                        const rowKey = JSON.stringify(row);
+                        if (!processedRows.has(rowKey)) {
+                            processedRows.add(rowKey);
+                            similarItems.push({
+                                rowData: row,
+                                similarity: maxSimilarity,
+                                matchedValue: matchedCell
+                            });
+                        }
+                    }
+                } else if (typeof row === 'object') {
+                    // 객체인 경우 모든 값에서 검색
+                    for (let key in row) {
+                        if (row[key]) {
+                            const similarity = calculateSimilarity(searchTerm, row[key]);
+                            if (similarity >= MIN_SIMILARITY) {
+                                found = true;
+                                if (similarity > maxSimilarity) {
+                                    maxSimilarity = similarity;
+                                    matchedCell = String(row[key]).trim();
+                                }
+                            }
+                        }
+                    }
+                    
+                    // 유사도가 60% 이상인 행이면 전체 정보 저장
+                    if (maxSimilarity >= MIN_SIMILARITY) {
+                        const rowKey = JSON.stringify(row);
+                        if (!processedRows.has(rowKey)) {
+                            processedRows.add(rowKey);
+                            similarItems.push({
+                                rowData: row,
+                                similarity: maxSimilarity,
+                                matchedValue: matchedCell
+                            });
+                        }
+                    }
+                }
+            }
+
+            // 유사도 순으로 정렬
+            similarItems.sort((a, b) => b.similarity - a.similarity);
+
+            // 결과 표시
+            if (found) {
+                showResult('NYBSA 회원입니다', 'success');
+                showSimilarNames(similarItems);
+            } else {
+                showResult('데이터 베이스에서 검색결과가 없습니다', 'error');
+                hideSimilarNames();
+            }
+        }
+
+        // 유사한 이름 표시 함수
+        function showSimilarNames(items) {
+            const similarDiv = document.getElementById('similarNames');
+            const similarList = document.getElementById('similarNamesList');
+            
+            if (items.length === 0) {
+                hideSimilarNames();
+                return;
+            }
+            
+            similarList.innerHTML = '';
+            items.forEach(item => {
+                const li = document.createElement('li');
+                
+                // 헤더 부분 (매칭된 값과 유사도)
+                const header = document.createElement('div');
+                header.className = 'similar-item-header';
+                header.innerHTML = `${item.matchedValue} <span class="similarity-badge">${Math.round(item.similarity)}% 유사</span>`;
+                li.appendChild(header);
+                
+                // 상세 정보 부분 (행의 모든 데이터)
+                const details = document.createElement('div');
+                details.className = 'similar-item-details';
+                
+                if (Array.isArray(item.rowData)) {
+                    // 배열인 경우 각 셀을 표시
+                    const columnLabels = ['업소명', '주소', '전화번호', '이름'];
+                    item.rowData.forEach((cell, index) => {
+                        if (cell !== null && cell !== undefined && String(cell).trim() !== '') {
+                            const detailDiv = document.createElement('div');
+                            const label = columnLabels[index] || `항목 ${index + 1}`;
+                            // 전화번호인 경우 포맷팅 적용
+                            const displayValue = (label === '전화번호') ? formatPhoneNumber(cell) : cell;
+                            detailDiv.textContent = `${label}: ${displayValue}`;
+                            details.appendChild(detailDiv);
+                        }
+                    });
+                } else if (typeof item.rowData === 'object') {
+                    // 객체인 경우 키-값 쌍으로 표시
+                    for (let key in item.rowData) {
+                        if (item.rowData[key] !== null && item.rowData[key] !== undefined && String(item.rowData[key]).trim() !== '') {
+                            const detailDiv = document.createElement('div');
+                            // 키가 전화번호 관련인 경우 포맷팅 적용
+                            const isPhoneKey = key.toLowerCase().includes('전화') || key.toLowerCase().includes('phone') || key.toLowerCase().includes('tel');
+                            const displayValue = isPhoneKey ? formatPhoneNumber(item.rowData[key]) : item.rowData[key];
+                            detailDiv.textContent = `${key}: ${displayValue}`;
+                            details.appendChild(detailDiv);
+                        }
+                    }
+                }
+                
+                li.appendChild(details);
+                similarList.appendChild(li);
+            });
+            
+            similarDiv.classList.remove('hidden');
+        }
+
+        // 유사한 이름 숨기기 함수
+        function hideSimilarNames() {
+            const similarDiv = document.getElementById('similarNames');
+            similarDiv.classList.add('hidden');
+        }
+
+        // 결과 표시 함수
+        function showResult(message, type) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = message;
+            resultDiv.className = 'result ' + type;
+            resultDiv.classList.remove('hidden');
+        }
+
+        // 로딩 표시 함수
+        function showLoading(show) {
+            const loadingDiv = document.getElementById('loading');
+            if (show) {
+                loadingDiv.classList.remove('hidden');
+            } else {
+                loadingDiv.classList.add('hidden');
+            }
+        }
+
+        // Service Worker 등록
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then((registration) => {
+                        console.log('Service Worker 등록 성공:', registration.scope);
+                    })
+                    .catch((error) => {
+                        console.log('Service Worker 등록 실패:', error);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>
